@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>환율 계산기 · 피클</title>
+<meta name="description" content="피클(Pickle)이 만든 원화·바트·달러 환율 계산기">
+<meta name="theme-color" content="#111214">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="환율계산기">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+  :root {
+    color-scheme: light dark;
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #111214;
+    --on-key: #FFFFFF;
+    --green: #18864B;
+    --amber: #B26A00;
+    --red: #C63B3B;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgb(255 255 255 / .07);
+      --text: #F4F5F7;
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --green: #4CC38A;
+      --amber: #F0B454;
+      --red: #FF7B7B;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+    padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+
+  .glyph {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .wrap {
+    max-width: 480px;
+    margin: 0 auto;
+    display: grid;
+    gap: 14px;
+  }
+  @media (min-width: 780px) {
+    .wrap {
+      max-width: 860px;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+      align-items: start;
+      gap: 16px;
+      padding-top: 12px;
+    }
+    .col-main, .col-side {
+      display: grid;
+      gap: 14px;
+      min-width: 0;
+    }
+  }
+  .col-main, .col-side {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 2px 2px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    flex-shrink: 0;
+    border-radius: 8px;
+    display: block;
+  }
+  .brand-text { min-width: 0; }
+  .title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .subtitle {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--quiet);
+    line-height: 1.3;
+  }
+
+  .icon-btn {
+    appearance: none;
+    border: 0;
+    background: var(--card);
+    color: var(--text);
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+  }
+  .icon-btn:active { transform: scale(.94); }
+  .icon-btn.spinning .glyph {
+    animation: spin 650ms linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 16px;
+    min-width: 0;
+  }
+
+  .rows {
+    display: grid;
+    gap: 10px;
+  }
+
+  .curr-row {
+    background: var(--fill);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 70px;
+    cursor: text;
+    transition: box-shadow 140ms ease-out, transform 120ms ease-out;
+  }
+  .curr-row.active {
+    box-shadow: 0 0 0 2px var(--key);
+  }
+  .curr-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-shrink: 0;
+    min-width: 68px;
+  }
+  .curr-code {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .curr-name {
+    font-size: 12px;
+    color: var(--quiet);
+    line-height: 1.2;
+  }
+  .curr-input-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .curr-input {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    text-align: right;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    outline: none;
+  }
+  .curr-input::placeholder { color: var(--faint); }
+  .curr-unit {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--quiet);
+    flex-shrink: 0;
+  }
+
+  .quick-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .quick-bar::-webkit-scrollbar { display: none; }
+  .chip {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+  }
+  .chip:active { transform: scale(.96); }
+  .chip-clear {
+    color: var(--quiet);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 12px;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .card-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .text-btn {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .text-btn:active { transform: scale(.96); }
+  .text-btn.on {
+    background: var(--key);
+    color: var(--on-key);
+  }
+
+  .rate-list {
+    display: grid;
+    gap: 8px;
+  }
+  .rate-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 36px;
+    font-size: 14px;
+  }
+  .rate-label { color: var(--quiet); }
+  .rate-value { font-weight: 700; }
+
+  .custom-panel {
+    margin-top: 12px;
+    padding-top: 12px;
+    display: none;
+    gap: 10px;
+  }
+  .custom-panel.open { display: grid; }
+  .custom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .custom-row label {
+    font-size: 13px;
+    color: var(--quiet);
+    white-space: nowrap;
+  }
+  .custom-input {
+    appearance: none;
+    border: 0;
+    background: var(--fill);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    height: 44px;
+    width: 140px;
+    border-radius: 12px;
+    padding: 0 12px;
+    text-align: right;
+    outline: none;
+  }
+  .custom-input:focus {
+    box-shadow: 0 0 0 2px var(--key);
+  }
+  .custom-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .btn {
+    appearance: none;
+    border: 0;
+    height: 44px;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 1;
+    transition: transform 120ms ease-out;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-sub {
+    background: var(--fill);
+    color: var(--text);
+  }
+  .btn-main {
+    background: var(--key);
+    color: var(--on-key);
+  }
+
+  .ref-table {
+    display: grid;
+    gap: 2px;
+  }
+  .ref-head, .ref-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 0.9fr;
+    align-items: center;
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .ref-head {
+    font-size: 12px;
+    color: var(--quiet);
+    min-height: 28px;
+  }
+  .ref-row {
+    cursor: pointer;
+    border-radius: 10px;
+    padding: 0 6px;
+    margin: 0 -6px;
+    transition: transform 120ms ease-out, background 120ms ease-out;
+  }
+  .ref-row:active {
+    background: var(--fill);
+    transform: scale(.99);
+  }
+  .num { text-align: right; }
+  .ref-thb { font-weight: 700; }
+  .ref-usd { color: var(--quiet); }
+
+  .credit {
+    grid-column: 1 / -1;
+    text-align: center;
+    font-size: 11px;
+    color: var(--faint);
+    line-height: 1.6;
+    padding: 2px 0 4px;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(14px);
+    background: var(--key);
+    color: var(--on-key);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 16px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease-out, transform 180ms ease-out;
+    z-index: 20;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="col-main">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="" width="34" height="34">
+        <div class="brand-text">
+          <h1 class="title">환율 계산기</h1>
+          <p class="subtitle" id="statusText">환율 불러오는 중</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="refreshBtn" type="button" aria-label="환율 새로고침">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+      </button>
+    </header>
+
+    <section class="card" aria-label="통화 입력">
+      <div class="rows">
+        <div class="curr-row active" data-curr="KRW">
+          <div class="curr-left">
+            <span class="curr-code">KRW</span>
+            <span class="curr-name">대한민국 원</span>
+          </div>
+          <div class="curr-input-wrap">
+            <input class="curr-input" id="input-KRW" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="원화 금액">
+            <span class="curr-unit">원</span>
+          </div>
+        </div>
+
+        <div class="curr-row" data-curr="THB">
+          <div class="curr-left">
+            <span class="curr-code">THB</span>
+            <span class="curr-name">태국 바트</span>
+          </div>
+          <div class="curr-input-wrap">
+            <input class="curr-input" id="input-THB" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="태국 바트 금액">
+            <span class="curr-unit">฿</span>
+          </div>
+        </div>
+
+        <div class="curr-row" data-curr="USD">
+          <div class="curr-left">
+            <span class="curr-code">USD</span>
+            <span class="curr-name">미국 달러</span>
+          </div>
+          <div class="curr-input-wrap">
+            <input class="curr-input" id="input-USD" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="미국 달러 금액">
+            <span class="curr-unit">$</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="quick-bar" id="quickBar" aria-label="빠른 금액 선택"></div>
+    </section>
+  </div>
+
+  <div class="col-side">
+    <section class="card" aria-label="적용 환율">
+      <div class="card-head">
+        <h2 class="card-title" id="rateTitle">적용 환율</h2>
+        <button class="text-btn" id="customToggleBtn" type="button">
+          <svg class="glyph" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>
+            <path d="m15 5 4 4"/>
+          </svg>
+          직접 입력
+        </button>
+      </div>
+
+      <div class="rate-list">
+        <div class="rate-item">
+          <span class="rate-label">1 바트 (THB)</span>
+          <span class="rate-value" id="rate-thb-krw">—</span>
+        </div>
+        <div class="rate-item">
+          <span class="rate-label">1 달러 (USD)</span>
+          <span class="rate-value" id="rate-usd-krw">—</span>
+        </div>
+        <div class="rate-item">
+          <span class="rate-label">1 달러 (USD)</span>
+          <span class="rate-value" id="rate-usd-thb">—</span>
+        </div>
+      </div>
+
+      <div class="custom-panel" id="customPanel">
+        <div class="custom-row">
+          <label for="customThbInput">1 THB =</label>
+          <input class="custom-input" id="customThbInput" type="text" inputmode="decimal" placeholder="예: 39.50">
+        </div>
+        <div class="custom-row">
+          <label for="customUsdInput">1 USD =</label>
+          <input class="custom-input" id="customUsdInput" type="text" inputmode="decimal" placeholder="예: 1350">
+        </div>
+        <div class="custom-actions">
+          <button class="btn btn-sub" id="useLiveBtn" type="button">자동 환율 쓰기</button>
+          <button class="btn btn-main" id="saveCustomBtn" type="button">적용</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-label="바트 빠른 변환표">
+      <div class="card-head" style="margin-bottom:6px">
+        <h2 class="card-title">자주 쓰는 바트 금액</h2>
+      </div>
+      <div class="ref-table">
+        <div class="ref-head">
+          <span>THB</span>
+          <span class="num">KRW</span>
+          <span class="num">USD</span>
+        </div>
+        <div id="refRows"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="credit">환율 출처 · open.er-api.com<br>Made by 피클 (Pickle)</footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const API_URL = "https://open.er-api.com/v6/latest/USD";
+  const CACHE_KEY = "fx_live_cache_v1";
+  const CACHE_TTL_MS = 30 * 60 * 1000;
+
+  const FALLBACK = {
+    rates: { USD: 1, KRW: 1333.08, THB: 34.1709 },
+    updated_label: "2026-12-22",
+    source: "open.er-api.com",
+    fetched_at: 0,
+  };
+
+  const QUICK = {
+    THB: [100, 300, 500, 1000, 3000, 5000],
+    KRW: [10000, 30000, 50000, 100000, 500000],
+    USD: [10, 20, 50, 100, 500],
+  };
+
+  const REF_THB = [50, 100, 300, 500, 1000, 3000, 5000, 10000];
+
+  const LS = {
+    useCustom: "use_custom_rate",
+    customThb: "custom_thb_krw",
+    customUsd: "custom_usd_krw",
+    lastCurr: "last_currency",
+    lastAmt: "last_amount",
+  };
+
+  let liveData = readCache() || FALLBACK;
+  let activeCurr = "THB";
+  let lastRawAmount = "1000";
+  let toastTimer = null;
+
+  const els = {
+    statusText: document.getElementById("statusText"),
+    refreshBtn: document.getElementById("refreshBtn"),
+    quickBar: document.getElementById("quickBar"),
+    rateTitle: document.getElementById("rateTitle"),
+    rateThbKrw: document.getElementById("rate-thb-krw"),
+    rateUsdKrw: document.getElementById("rate-usd-krw"),
+    rateUsdThb: document.getElementById("rate-usd-thb"),
+    customToggleBtn: document.getElementById("customToggleBtn"),
+    customPanel: document.getElementById("customPanel"),
+    customThbInput: document.getElementById("customThbInput"),
+    customUsdInput: document.getElementById("customUsdInput"),
+    useLiveBtn: document.getElementById("useLiveBtn"),
+    saveCustomBtn: document.getElementById("saveCustomBtn"),
+    refRows: document.getElementById("refRows"),
+    toast: document.getElementById("toast"),
+    rows: Array.from(document.querySelectorAll(".curr-row")),
+    inputs: {
+      KRW: document.getElementById("input-KRW"),
+      THB: document.getElementById("input-THB"),
+      USD: document.getElementById("input-USD"),
+    },
+  };
+
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove("show"), 1800);
+  }
+
+  function safeGet(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function safeSet(key, val) {
+    try { localStorage.setItem(key, String(val)); } catch {}
+  }
+
+  function readCache() {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      const krw = Number(obj && obj.rates && obj.rates.KRW);
+      const thb = Number(obj && obj.rates && obj.rates.THB);
+      if (!(krw > 0) || !(thb > 0)) return null;
+      return {
+        rates: { USD: 1, KRW: krw, THB: thb },
+        updated_label: typeof obj.updated_label === "string" && obj.updated_label ? obj.updated_label : "",
+        source: "open.er-api.com",
+        fetched_at: Number(obj.fetched_at) || 0,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function writeCache(data) {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({
+        rates: { USD: 1, KRW: data.rates.KRW, THB: data.rates.THB },
+        updated_label: data.updated_label,
+        fetched_at: data.fetched_at,
+        source: "open.er-api.com",
+      }));
+    } catch {}
+  }
+
+  function parseApiPayload(raw) {
+    if (!raw || raw.result !== "success" || !raw.rates) return null;
+    const krw = Number(raw.rates.KRW);
+    const thb = Number(raw.rates.THB);
+    if (!(krw > 0) || !(thb > 0)) return null;
+    let label = "";
+    const utcStr = typeof raw.time_last_update_utc === "string" ? raw.time_last_update_utc : "";
+    if (utcStr) {
+      const d = new Date(utcStr);
+      if (!Number.isNaN(d.getTime())) {
+        label = d.toISOString().slice(0, 10);
+      }
+    }
+    return {
+      rates: {
+        USD: 1,
+        KRW: Math.round(krw * 100) / 100,
+        THB: Math.round(thb * 10000) / 10000,
+      },
+      updated_label: label,
+      source: "open.er-api.com",
+      fetched_at: Date.now(),
+    };
+  }
+
+  function cleanNumberStr(str) {
+    if (!str) return "";
+    let s = String(str).replace(/,/g, "").replace(/[^0-9.]/g, "");
+    const parts = s.split(".");
+    if (parts.length > 2) s = parts[0] + "." + parts.slice(1).join("");
+    return s;
+  }
+
+  function parseNum(str) {
+    const cleaned = cleanNumberStr(str);
+    if (!cleaned || cleaned === ".") return NaN;
+    const n = parseFloat(cleaned);
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function fmt(num, curr) {
+    if (!Number.isFinite(num)) return "";
+    if (curr === "KRW") {
+      return Math.round(num).toLocaleString("ko-KR");
+    }
+    return num.toLocaleString("en-US", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    });
+  }
+
+  function formatEditingInput(raw) {
+    const cleaned = cleanNumberStr(raw);
+    if (!cleaned) return "";
+    const hasDot = cleaned.includes(".");
+    const [intPart, decPart] = cleaned.split(".");
+    const intNum = intPart ? Number(intPart) : 0;
+    const intFmt = intPart === "" ? "" : intNum.toLocaleString("en-US");
+    if (hasDot) {
+      return intFmt + "." + (decPart ?? "").slice(0, 2);
+    }
+    return intFmt;
+  }
+
+  function isUsingCustom() {
+    return safeGet(LS.useCustom) === "1";
+  }
+
+  function getRates() {
+    const baseUsdKrw = Number(liveData.rates.KRW) || FALLBACK.rates.KRW;
+    const baseUsdThb = Number(liveData.rates.THB) || FALLBACK.rates.THB;
+    let usdKrw = baseUsdKrw;
+    let thbKrw = baseUsdKrw / baseUsdThb;
+
+    if (isUsingCustom()) {
+      const cThb = parseNum(safeGet(LS.customThb));
+      const cUsd = parseNum(safeGet(LS.customUsd));
+      if (cThb > 0) thbKrw = cThb;
+      if (cUsd > 0) usdKrw = cUsd;
+    }
+
+    const usdThb = thbKrw > 0 ? (usdKrw / thbKrw) : baseUsdThb;
+    return { usdKrw, thbKrw, usdThb };
+  }
+
+  function toKrw(amount, curr, r) {
+    if (curr === "KRW") return amount;
+    if (curr === "THB") return amount * r.thbKrw;
+    return amount * r.usdKrw;
+  }
+
+  function fromKrw(krw, curr, r) {
+    if (curr === "KRW") return krw;
+    if (curr === "THB") return krw / r.thbKrw;
+    return krw / r.usdKrw;
+  }
+
+  function renderStatusAndRates() {
+    const r = getRates();
+    const custom = isUsingCustom();
+    const dateLabel = liveData.updated_label || "최신";
+
+    if (custom) {
+      els.statusText.textContent = "직접 입력한 환율 적용 중";
+      els.rateTitle.textContent = "적용 환율 · 직접 입력";
+      els.customToggleBtn.classList.add("on");
+    } else {
+      els.statusText.textContent = `${dateLabel} 기준 · 자동 환율`;
+      els.rateTitle.textContent = "적용 환율";
+      els.customToggleBtn.classList.remove("on");
+    }
+
+    els.rateThbKrw.textContent = `${r.thbKrw.toFixed(2)}원`;
+    els.rateUsdKrw.textContent = `${r.usdKrw.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}원`;
+    els.rateUsdThb.textContent = `${r.usdThb.toFixed(2)}฿`;
+
+    els.refRows.innerHTML = REF_THB.map((thb) => {
+      const krw = Math.round(thb * r.thbKrw).toLocaleString("ko-KR");
+      const usd = (thb / r.usdThb).toLocaleString("en-US", { maximumFractionDigits: 2 });
+      return `<div class="ref-row" data-thb="${thb}" role="button" tabindex="0">
+        <span class="ref-thb">${thb.toLocaleString("ko-KR")}฿</span>
+        <span class="num">${krw}원</span>
+        <span class="num ref-usd">$${usd}</span>
+      </div>`;
+    }).join("");
+
+    els.refRows.querySelectorAll(".ref-row").forEach((row) => {
+      row.addEventListener("click", () => {
+        const val = row.getAttribute("data-thb");
+        setActive("THB");
+        setValueAndConvert("THB", val, true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+  }
+
+  function formatQuickLabel(curr, val) {
+    if (curr === "KRW") {
+      if (val >= 10000) return `${val / 10000}만원`;
+      return `${val.toLocaleString("ko-KR")}원`;
+    }
+    if (curr === "THB") return `${val.toLocaleString("ko-KR")}฿`;
+    return `$${val}`;
+  }
+
+  function renderQuickBar() {
+    const items = QUICK[activeCurr] || [];
+    const clearBtn = `<button class="chip chip-clear" type="button" data-action="clear" aria-label="지우기">
+      <svg class="glyph" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M18 6 6 18"/>
+        <path d="m6 6 12 12"/>
+      </svg>
+      지우기
+    </button>`;
+    const chips = items.map((val) =>
+      `<button class="chip" type="button" data-val="${val}">${formatQuickLabel(activeCurr, val)}</button>`
+    ).join("");
+    els.quickBar.innerHTML = clearBtn + chips;
+
+    els.quickBar.querySelector('[data-action="clear"]').addEventListener("click", () => {
+      setValueAndConvert(activeCurr, "", true);
+      els.inputs[activeCurr].focus();
+    });
+    els.quickBar.querySelectorAll("[data-val]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = btn.getAttribute("data-val");
+        setValueAndConvert(activeCurr, val, true);
+      });
+    });
+  }
+
+  function setActive(curr) {
+    activeCurr = curr;
+    els.rows.forEach((row) => {
+      row.classList.toggle("active", row.getAttribute("data-curr") === curr);
+    });
+    renderQuickBar();
+  }
+
+  function setValueAndConvert(sourceCurr, rawStr, persist) {
+    lastRawAmount = cleanNumberStr(rawStr);
+    const num = parseNum(lastRawAmount);
+    const r = getRates();
+
+    if (els.inputs[sourceCurr]) {
+      els.inputs[sourceCurr].value = formatEditingInput(lastRawAmount);
+    }
+
+    ["KRW", "THB", "USD"].forEach((c) => {
+      if (c === sourceCurr) return;
+      if (!Number.isFinite(num) || lastRawAmount === "") {
+        els.inputs[c].value = "";
+      } else {
+        const krw = toKrw(num, sourceCurr, r);
+        els.inputs[c].value = fmt(fromKrw(krw, c, r), c);
+      }
+    });
+
+    if (persist) {
+      safeSet(LS.lastCurr, sourceCurr);
+      safeSet(LS.lastAmt, lastRawAmount);
+    }
+  }
+
+  function recalculateFromCurrent() {
+    setValueAndConvert(activeCurr, lastRawAmount, false);
+  }
+
+  els.rows.forEach((row) => {
+    const curr = row.getAttribute("data-curr");
+    const input = els.inputs[curr];
+
+    row.addEventListener("click", (e) => {
+      if (e.target !== input) input.focus();
+    });
+
+    input.addEventListener("focus", () => {
+      setActive(curr);
+      lastRawAmount = cleanNumberStr(input.value);
+    });
+
+    input.addEventListener("input", () => {
+      const cleaned = cleanNumberStr(input.value);
+      setValueAndConvert(curr, cleaned, true);
+    });
+  });
+
+  els.customToggleBtn.addEventListener("click", () => {
+    const open = els.customPanel.classList.toggle("open");
+    if (open) {
+      const r = getRates();
+      els.customThbInput.value = safeGet(LS.customThb) || r.thbKrw.toFixed(2);
+      els.customUsdInput.value = safeGet(LS.customUsd) || r.usdKrw.toFixed(2);
+    }
+  });
+
+  els.saveCustomBtn.addEventListener("click", () => {
+    const thb = parseNum(els.customThbInput.value);
+    const usd = parseNum(els.customUsdInput.value);
+    if (!(thb > 0) && !(usd > 0)) {
+      showToast("숫자를 입력해 주세요");
+      return;
+    }
+    if (thb > 0) safeSet(LS.customThb, thb.toFixed(2));
+    if (usd > 0) safeSet(LS.customUsd, usd.toFixed(2));
+    safeSet(LS.useCustom, "1");
+    els.customPanel.classList.remove("open");
+    renderStatusAndRates();
+    recalculateFromCurrent();
+    showToast("직접 입력한 환율을 적용했어요");
+  });
+
+  els.useLiveBtn.addEventListener("click", () => {
+    safeSet(LS.useCustom, "0");
+    els.customPanel.classList.remove("open");
+    renderStatusAndRates();
+    recalculateFromCurrent();
+    showToast("자동 환율로 돌아왔어요");
+  });
+
+  async function refreshRates(silent) {
+    if (!silent) els.refreshBtn.classList.add("spinning");
+    try {
+      const res = await fetch(API_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error("http error");
+      const raw = await res.json();
+      const data = parseApiPayload(raw);
+      if (!data) throw new Error("unexpected response");
+      liveData = data;
+      writeCache(data);
+      renderStatusAndRates();
+      recalculateFromCurrent();
+      if (!silent) showToast("최신 환율로 업데이트했어요");
+    } catch {
+      if (!silent) showToast("환율을 가져오지 못했어요");
+    } finally {
+      if (!silent) els.refreshBtn.classList.remove("spinning");
+    }
+  }
+
+  els.refreshBtn.addEventListener("click", () => refreshRates(false));
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      const stale = Date.now() - (liveData.fetched_at || 0) > 5 * 60 * 1000;
+      if (stale) refreshRates(true);
+    }
+  });
+
+  window.addEventListener("online", () => refreshRates(true));
+
+  // 초기 상태 복원 (읽기만, 로드 시 localStorage 쓰지 않음)
+  const savedCurr = safeGet(LS.lastCurr);
+  const savedAmt = safeGet(LS.lastAmt);
+  if (savedCurr && ["THB", "KRW", "USD"].includes(savedCurr)) {
+    activeCurr = savedCurr;
+  }
+  if (savedAmt !== null) {
+    lastRawAmount = savedAmt;
+  } else {
+    lastRawAmount = "1000";
+  }
+
+  renderStatusAndRates();
+  setActive(activeCurr);
+  setValueAndConvert(activeCurr, lastRawAmount, false);
+
+  // 최신 환율 백그라운드 갱신 (캐시가 오래됐거나 처음 실행일 때, 실패해도 캐시 유지)
+  const cacheIsStale = Date.now() - (liveData.fetched_at || 0) > CACHE_TTL_MS;
+  if (cacheIsStale) refreshRates(true);
+
+  // 서비스 워커 등록
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>

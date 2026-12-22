@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="환율 계산기">
+  <rect width="512" height="512" rx="116" fill="#111214"/>
+  <circle cx="256" cy="256" r="154" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="18"/>
+  <path d="M156 206 H326" fill="none" stroke="#4CC38A" stroke-width="40" stroke-linecap="round"/>
+  <path d="M318 154 L384 206 L318 258 Z" fill="#4CC38A"/>
+  <path d="M356 306 H186" fill="none" stroke="#F4F5F7" stroke-width="40" stroke-linecap="round"/>
+  <path d="M194 254 L128 306 L194 358 Z" fill="#F4F5F7"/>
+</svg>
