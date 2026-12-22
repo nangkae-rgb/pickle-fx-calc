@@ -1,5 +1,5 @@
 /* 피클 환율 계산기 (pickle-fx-calc) service worker */
-const VERSION = "pickle-fx-calc-v1";
+const VERSION = "pickle-fx-calc-v2";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 

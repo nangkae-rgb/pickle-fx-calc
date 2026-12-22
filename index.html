@@ -875,9 +875,38 @@
     setValueAndConvert(activeCurr, lastRawAmount, false);
   }
 
+  // 숫자칸을 터치/포커스하면 기존 숫자를 전체 선택 (모바일 Chrome/Safari 대응)
+  function attachSelectAll(input) {
+    let selectOnMouseUp = false;
+
+    input.addEventListener("focus", () => {
+      selectOnMouseUp = true;
+      setTimeout(() => {
+        if (document.activeElement !== input || !input.value) return;
+        try {
+          input.setSelectionRange(0, input.value.length);
+        } catch {
+          input.select();
+        }
+      }, 0);
+    });
+
+    input.addEventListener("mouseup", (e) => {
+      if (!selectOnMouseUp) return;
+      selectOnMouseUp = false;
+      e.preventDefault();
+    });
+
+    input.addEventListener("input", () => {
+      selectOnMouseUp = false;
+    });
+  }
+
   els.rows.forEach((row) => {
     const curr = row.getAttribute("data-curr");
     const input = els.inputs[curr];
+
+    attachSelectAll(input);
 
     row.addEventListener("click", (e) => {
       if (e.target !== input) input.focus();
@@ -893,6 +922,9 @@
       setValueAndConvert(curr, cleaned, true);
     });
   });
+
+  attachSelectAll(els.customThbInput);
+  attachSelectAll(els.customUsdInput);
 
   els.customToggleBtn.addEventListener("click", () => {
     const open = els.customPanel.classList.toggle("open");
