@@ -1,5 +1,5 @@
 /* 피클 환율 계산기 (pickle-fx-calc) service worker */
-const VERSION = "pickle-fx-calc-v2";
+const VERSION = "pickle-fx-calc-v3";
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -16,7 +16,10 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(STATIC_CACHE)
-      .then((cache) => cache.addAll(APP_SHELL))
+      // HTTP 캐시(max-age 600s)에 남은 예전 index.html을 받지 않도록 강제 재요청
+      .then((cache) =>
+        cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: "reload" })))
+      )
       .then(() => self.skipWaiting())
   );
 });
